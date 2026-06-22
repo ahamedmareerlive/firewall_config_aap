@@ -1,0 +1,32 @@
+---
+- name: Fetch Firewall CRs
+  hosts: localhost
+  gather_facts: yes
+
+  vars:
+    snow_instance: "https://your-instance.service-now.com"
+
+  tasks:
+
+    - name: Get firewall CRs
+      uri:
+        url: "{{ snow_instance }}/api/now/table/change_request?sysparm_query=short_descriptionLIKEFirewall"
+        method: GET
+        user: "{{ snow_user }}"
+        password: "{{ snow_password }}"
+        force_basic_auth: yes
+        return_content: yes
+        headers:
+          Accept: application/json
+      register: cr_data
+      no_log: true
+
+    - name: Stop if no CR
+      meta: end_play
+      when: cr_data.json.result | length == 0
+
+    - name: Process CRs
+      include_tasks: process_cr.yml
+      loop: "{{ cr_data.json.result }}"
+      loop_control:
+        loop_var: cr

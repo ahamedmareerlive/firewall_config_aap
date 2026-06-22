@@ -1,0 +1,38 @@
+---
+- name: Set description
+  set_fact:
+    desc: "{{ cr.description }}"
+
+- name: Extract values
+  set_fact:
+    target_name: "{{ (desc | regex_search('target:\\s*([a-zA-Z0-9-_]+)', '\\1')) | join('') }}"
+    fw_action: "{{ (desc | regex_search('action:\\s*(allow|deny)', '\\1')) | join('') }}"
+    fw_port: "{{ (desc | regex_search('port:\\s*([0-9]+)', '\\1')) | join('') }}"
+    source_ips: "{{ (desc | regex_search('source:\\s*([0-9\\.,]+)', '\\1')) | join('') if (desc | regex_search('source')) else '' }}"
+    dest_ips: "{{ (desc | regex_search('destination:\\s*([0-9\\.,]+)', '\\1')) | join('') if (desc | regex_search('destination')) else '' }}"
+
+- name: Normalize lists
+  set_fact:
+    source_list: "{{ source_ips.split(',') if source_ips else [] }}"
+    dest_list: "{{ dest_ips.split(',') if dest_ips else [] }}"
+
+- name: Clean lists
+  set_fact:
+    source_list: "{{ source_list | map('trim') | list }}"
+    dest_list: "{{ dest_list | map('trim') | list }}"
+
+- name: Set target group
+  set_fact:
+    target_group: "tag_Name_{{ target_name | replace('-', '_') }}"
+
+- name: Debug values
+  debug:
+    msg:
+      - "Target Group: {{ target_group }}"
+      - "Action: {{ fw_action }}"
+      - "Port: {{ fw_port }}"
+      - "Source: {{ source_list }}"
+      - "Destination: {{ dest_list }}"
+
+- name: Apply firewall rules
+  include_tasks: apply_firewall.yml

@@ -1,0 +1,86 @@
+---
+- name: Set target hosts list
+  set_fact:
+    target_hosts: "{{ groups[target_group] | default([]) }}"
+
+- name: Debug hosts
+  debug:
+    msg: "Target hosts: {{ target_hosts }}"
+
+- name: Stop if no hosts
+  meta: end_play
+  when: target_hosts | length == 0
+
+- name: Get control node IP
+  set_fact:
+    control_node_ip: "{{ hostvars['localhost']['ansible_default_ipv4']['address'] }}"
+
+- name: Allow SSH from control node
+  command: "ufw allow from {{ control_node_ip }} to any port 22"
+  become: yes
+  delegate_to: "{{ item }}"
+  loop: "{{ target_hosts }}"
+
+- name: Ensure SSH always open
+  command: "ufw allow 22"
+  become: yes
+  delegate_to: "{{ item }}"
+  loop: "{{ target_hosts }}"
+
+- name: Enable UFW
+  command: ufw --force enable
+  become: yes
+  delegate_to: "{{ item }}"
+  loop: "{{ target_hosts }}"
+
+- name: Apply port rule
+  command: "ufw {{ fw_action }} {{ fw_port }}"
+  when:
+    - source_list | length == 0
+    - dest_list | length == 0
+  loop: "{{ target_hosts }}"
+  delegate_to: "{{ item }}"
+  become: yes
+
+- name: Apply source rules
+  command: "ufw {{ fw_action }} from {{ item.1 }} to any port {{ fw_port }}"
+  when:
+    - source_list | length > 0
+    - dest_list | length == 0
+  loop: "{{ target_hosts | product(source_list) | list }}"
+  delegate_to: "{{ item.0 }}"
+  become: yes
+
+- name: Apply destination rules
+  command: "ufw {{ fw_action }} to {{ item.1 }} port {{ fw_port }}"
+  when:
+    - dest_list | length > 0
+    - source_list | length == 0
+  loop: "{{ target_hosts | product(dest_list) | list }}"
+  delegate_to: "{{ item.0 }}"
+  become: yes
+
+- name: Apply full mapping
+  command: "ufw {{ fw_action }} from {{ item.1 }} to {{ item.2 }} port {{ fw_port }}"
+  when:
+    - source_list | length > 0
+    - dest_list | length > 0
+  loop: "{{ target_hosts | product(source_list, dest_list) | list }}"
+  delegate_to: "{{ item.0 }}"
+  become: yes
+
+- name: Update CR success
+  delegate_to: localhost
+  uri:
+    url: "{{ snow_instance }}/api/now/table/change_request/{{ cr.sys_id }}"
+    method: PATCH
+    user: "{{ snow_user }}"
+    password: "{{ snow_password }}"
+    force_basic_auth: yes
+    headers:
+      Content-Type: application/json
+    body_format: json
+    body:
+      state: "2"
+      work_notes: "Firewall rules applied successfully"
+  no_log: true
