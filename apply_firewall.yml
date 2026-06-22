@@ -1,47 +1,44 @@
 ---
+# ✅ Get hosts from inventory group
 - name: Set target hosts list
   set_fact:
     target_hosts: "{{ groups[target_group] | default([]) }}"
 
+# ✅ Debug hosts
 - name: Debug hosts
   debug:
     msg: "Target hosts: {{ target_hosts }}"
 
+# ✅ Stop if no hosts found
 - name: Stop if no hosts
   meta: end_play
   when: target_hosts | length == 0
 
-- name: Get control node IP
-  set_fact:
-    control_node_ip: "{{ hostvars['localhost']['ansible_default_ipv4']['address'] }}"
-
-- name: Allow SSH from control node
-  command: "ufw allow from {{ control_node_ip }} to any port 22"
-  become: yes
-  delegate_to: "{{ item }}"
-  loop: "{{ target_hosts }}"
-
+# ✅ ✅ ✅ KEEP SSH OPEN (IMPORTANT ✅)
 - name: Ensure SSH always open
   command: "ufw allow 22"
   become: yes
   delegate_to: "{{ item }}"
   loop: "{{ target_hosts }}"
 
+# ✅ Enable UFW
 - name: Enable UFW
-  command: ufw --force enable
+  command: "ufw --force enable"
   become: yes
   delegate_to: "{{ item }}"
   loop: "{{ target_hosts }}"
 
+# ✅ CASE 1: Only port rule
 - name: Apply port rule
   command: "ufw {{ fw_action }} {{ fw_port }}"
   when:
     - source_list | length == 0
     - dest_list | length == 0
-  loop: "{{ target_hosts }}"
   delegate_to: "{{ item }}"
+  loop: "{{ target_hosts }}"
   become: yes
 
+# ✅ CASE 2: Source rules
 - name: Apply source rules
   command: "ufw {{ fw_action }} from {{ item.1 }} to any port {{ fw_port }}"
   when:
@@ -51,6 +48,7 @@
   delegate_to: "{{ item.0 }}"
   become: yes
 
+# ✅ CASE 3: Destination rules
 - name: Apply destination rules
   command: "ufw {{ fw_action }} to {{ item.1 }} port {{ fw_port }}"
   when:
@@ -60,6 +58,7 @@
   delegate_to: "{{ item.0 }}"
   become: yes
 
+# ✅ CASE 4: Full mapping
 - name: Apply full mapping
   command: "ufw {{ fw_action }} from {{ item.1 }} to {{ item.2 }} port {{ fw_port }}"
   when:
@@ -69,6 +68,7 @@
   delegate_to: "{{ item.0 }}"
   become: yes
 
+# ✅ Update ServiceNow CR
 - name: Update CR success
   delegate_to: localhost
   uri:
