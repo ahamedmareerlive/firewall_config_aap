@@ -19,7 +19,7 @@
         headers:
           Accept: application/json
       register: cr_data
-      no_log: true
+      no_log: false
 
     - name: Stop if no CR
       meta: end_play
