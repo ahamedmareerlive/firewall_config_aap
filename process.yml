@@ -4,7 +4,7 @@
   gather_facts: no
 
   vars:
-    snow_instance: "https://your-instance.service-now.com"
+    snow_instance: "https://nowlearning-nlinst04302549-63gqx-0001.lab.service-now.com"
 
   tasks:
 
