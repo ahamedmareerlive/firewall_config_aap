@@ -1,7 +1,7 @@
 ---
 - name: Fetch Firewall CRs
   hosts: localhost
-  gather_facts: yes
+  gather_facts: no
 
   vars:
     snow_instance: "https://your-instance.service-now.com"
